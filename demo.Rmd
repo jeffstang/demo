@@ -1,30 +1,134 @@
 ---
-title: "this is the demo for the workshop today"
-author: "Jeffrey Tang"
-date: "2026-01-14"
-output: html_document
+title: 'Demo (R Markdown): renv + conda with reticulate'
+output:
+  pdf_document: default
+  html_document: default
 ---
 
-```{r setup, include=FALSE}
-knitr::opts_chunk$set(echo = TRUE)
+# Overview
+
+This R Markdown demo shows:
+1. **renv** for R package management
+2. **reticulate** for Python execution (REQUIRED in R Markdown)
+3. **R-to-Python interoperability**
+
+## Setup: Load reticulate and configure Python
+
+**Important:** In R Markdown, you MUST use reticulate to run Python chunks.
+
+### Using Pre-existing Conda Environments
+
+**Yes, reticulate can call and use pre-existing conda environments!** This is done using the `use_condaenv()` function, which allows you to:
+
+1. **Point to any existing conda environment by name** - reticulate will search your conda installation for that environment
+2. **Load that environment as the Python runtime** for your R session
+3. **Run Python code chunks** using the packages installed in that environment
+
+---
+
+## R / renv section
+```{r}
+# Initialize renv for the project (run once)
+# if (!requireNamespace("renv", quietly = TRUE)) install.packages("renv")
+
+#renv::init()  # uncomment to initialize in a live session
+
+# Example R code (will run if packages are available)
+library(ggplot2)
+library(dplyr)
+
+# small example dataset
+x_vals <- rnorm(100)
+df <- data.frame(x = x_vals, y = rnorm(100) + x_vals)
+
+p <- ggplot(df, aes(x = x, y = y)) + geom_point() + geom_smooth(method = "lm")
+print(p)
+
+# After installing packages, run renv::snapshot() to record versions
+# renv::snapshot()
 ```
 
-## R Markdown
+---
 
-This is an R Markdown document. Markdown is a simple formatting syntax for authoring HTML, PDF, and MS Word documents. For more details on using R Markdown see <http://rmarkdown.rstudio.com>.
+## Python section (via reticulate)
 
-When you click the **Knit** button a document will be generated that includes both content as well as the output of any embedded R code chunks within the document. You can embed an R code chunk like this:
+```{r setup}
+library(reticulate)
+# Point to the pre-existing conda environment (workshop-dependency)
+# This environment should already exist - created via: conda env create -f environment.yml
+use_condaenv("workshop-dependency", required = TRUE)
 
-```{r cars}
-summary(cars)
+# Verify Python configuration - this shows which Python and packages are being used
+py_config()
 ```
 
-## Including Plots
-
-You can also embed plots, for example:
-
-```{r pressure, echo=FALSE}
-plot(pressure)
+**Note:** The conda environment "workshop-dependency" must already exist on your system. Create it first with:
+```bash
+conda env create -f environment.yml
 ```
 
-Note that the `echo = FALSE` parameter was added to the code chunk to prevent printing of the R code that generated the plot.
+After the setup chunk above, Python chunks will work via reticulate:
+
+```{python}
+# Example Python snippet
+import pandas as pd
+import matplotlib.pyplot as plt
+
+pdf = pd.DataFrame({"x": [1,2,3,4], "y": [2,3,5,7]})
+print(pdf.head())
+
+plt.plot(pdf['x'], pdf['y'], marker='o')
+plt.title('Simple Python plot via reticulate')
+plt.show()
+```
+
+---
+
+## Reticulate: R ↔ Python interoperability
+
+Share objects between R and Python:
+
+```{r}
+# Import pandas and create a DataFrame from R
+pd <- import("pandas")
+py_df <- pd$DataFrame(list(a = c(1,2,3), b = c(4,5,6)))
+print(py_df)
+
+# Convert to R data.frame
+r_df <- py_to_r(py_df)
+print(class(r_df))
+print(r_df)
+```
+
+You can also access Python objects from R chunks:
+
+```{python}
+# Create a Python object
+my_python_list = [10, 20, 30, 40, 50]
+```
+
+
+```{r}
+# Access it from R using py$
+print(py$my_python_list)
+```
+
+---
+
+## Notes for attendees
+
+- **R Markdown requires reticulate** for all Python execution
+- Must call `use_condaenv()` in a setup chunk before Python chunks
+- **Reticulate CAN use pre-existing conda environments** - just provide the environment name
+- Python chunks are executed by reticulate, not Jupyter
+- Objects can be shared: use `py$object_name` in R, `r.object_name` in Python
+- To render: Open in RStudio and click "Knit" or run `rmarkdown::render("demo.Rmd")`
+
+### FAQ: Using Pre-existing Conda Environments
+
+**Q: Can reticulate use an existing conda environment I already created?**
+
+**A: Yes!** Simply use `use_condaenv("your-env-name", required = TRUE)` where "your-env-name" is the name of any conda environment on your system. You can list available conda environments with:
+```bash
+conda env list
+```
